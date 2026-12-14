@@ -1,0 +1,122 @@
+import { notFound } from "next/navigation";
+import { Suspense } from "react";
+import { Breadcrumbs } from "@/components/Breadcrumbs";
+import { categoryHref } from "@/components/CategoryTree";
+import { ListingCover } from "@/components/ListingCover";
+import { LoadingBlock } from "@/components/LoadingBlock";
+import { getListing } from "@/lib/api/catalog";
+import { ApiError } from "@/lib/api/client";
+import type { Listing } from "@/lib/api/types";
+import { OfferTypeBadge } from "@/components/OfferTypeBadge";
+import { formatAttributeValue, formatDate, formatPrice } from "@/lib/format";
+import styles from "./page.module.css";
+
+const LISTING_ID_PATTERN = /^\d{1,18}$/;
+
+export default function ListingPage({ params }: PageProps<"/listings/[id]">) {
+  return (
+    <Suspense fallback={<LoadingBlock />}>
+      <ListingDetails params={params} />
+    </Suspense>
+  );
+}
+
+async function ListingDetails({ params }: Pick<PageProps<"/listings/[id]">, "params">) {
+  const { id } = await params;
+  if (!LISTING_ID_PATTERN.test(id)) notFound();
+
+  const listing = await getListing(id).catch(notFoundOnMissing);
+
+  return (
+    <>
+      <Breadcrumbs
+        items={[
+          { label: "Главная", href: "/" },
+          ...(listing.category ? [{ label: listing.category.name, href: categoryHref(listing.category.slug) }] : []),
+          { label: listing.title },
+        ]}
+      />
+
+      <article className={styles.listing}>
+        <div className={styles.main}>
+          <ListingGallery listing={listing} />
+
+          {listing.attributes.length > 0 && (
+            <section className={styles.panel}>
+              <h2>Характеристики</h2>
+              <dl className={styles.attributes}>
+                {listing.attributes.map((attribute) => (
+                  <div key={attribute.slug}>
+                    <dt>{attribute.name}</dt>
+                    <dd>{formatAttributeValue(attribute)}</dd>
+                  </div>
+                ))}
+              </dl>
+            </section>
+          )}
+
+          <section className={styles.panel}>
+            <h2>Описание</h2>
+            <p className={styles.description}>{listing.description}</p>
+          </section>
+        </div>
+
+        <aside className={styles.sidebar}>
+          <div className={`${styles.panel} ${styles.summary}`}>
+            <OfferTypeBadge offerType={listing.offer_type} />
+            <h1 className={styles.title}>{listing.title}</h1>
+            <strong className={styles.price}>{formatPrice(listing.price)}</strong>
+            <dl className={styles.facts}>
+              {listing.location && <Fact label="Регион" value={listing.location.name} />}
+              <Fact label="Опубликовано" value={formatDate(listing.published_at)} />
+              <Fact label="Просмотров" value={String(listing.views_count)} />
+            </dl>
+          </div>
+
+          {listing.author && (
+            <div className={styles.panel}>
+              <h2>Продавец</h2>
+              <p className={styles.author}>{listing.author.name}</p>
+              {listing.author.member_since && (
+                <p className={styles.muted}>На сайте с {formatDate(listing.author.member_since)}</p>
+              )}
+            </div>
+          )}
+        </aside>
+      </article>
+    </>
+  );
+}
+
+function ListingGallery({ listing }: { listing: Listing }) {
+  const [cover, ...rest] = listing.images;
+
+  return (
+    <div className={styles.gallery}>
+      <ListingCover src={cover?.url ?? null} alt={listing.title} className={styles.cover} />
+      {rest.length > 0 && (
+        <ul className={styles.thumbnails}>
+          {rest.map((image, index) => (
+            <li key={image.id}>
+              <ListingCover src={image.url} alt={`${listing.title}, фото ${index + 2}`} />
+            </li>
+          ))}
+        </ul>
+      )}
+    </div>
+  );
+}
+
+function Fact({ label, value }: { label: string; value: string }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd>{value}</dd>
+    </div>
+  );
+}
+
+function notFoundOnMissing(error: unknown): never {
+  if (error instanceof ApiError && error.isNotFound) notFound();
+  throw error;
+}

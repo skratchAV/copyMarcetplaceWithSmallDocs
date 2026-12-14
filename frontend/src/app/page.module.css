@@ -1,0 +1,41 @@
+.intro {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding-top: 12px;
+  max-width: 44rem;
+}
+
+.intro h1 {
+  font-size: clamp(2rem, 5vw, 3.25rem);
+  line-height: 1.05;
+  letter-spacing: -0.04em;
+}
+
+.intro p {
+  color: var(--muted);
+  font-size: var(--text-lg);
+}
+
+.section {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.sectionHeader {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.sectionHeader a {
+  color: var(--accent);
+  font-weight: 600;
+}
+
+.sectionHeader a:hover {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}

@@ -1,0 +1,152 @@
+"""Как сущности выглядят в ответах API: те же поля, что фронт описал в src/lib/api/types.ts."""
+
+from collections import defaultdict
+from collections.abc import Iterable
+from datetime import UTC, datetime
+from typing import Any
+
+from app.enums import ListingAttributeType
+from app.locale import translated
+from app.models import (
+    Category,
+    CategoryListingAttribute,
+    Listing,
+    ListingAttributeValue,
+    Location,
+    User,
+)
+
+
+def json_datetime(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.astimezone(UTC).strftime("%Y-%m-%dT%H:%M:%S.%fZ")
+
+
+def json_date(moment: datetime | None) -> str | None:
+    return None if moment is None else moment.astimezone(UTC).date().isoformat()
+
+
+def tree_node(node: Category | Location) -> dict[str, Any]:
+    return {"id": node.id, "slug": node.slug, "name": translated(node, "name"), "parent_id": node.parent_id}
+
+
+def nested_tree(nodes: Iterable[Category | Location]) -> list[dict[str, Any]]:
+    """Узлы без родителя в выборке становятся корнями; дети неактивной рубрики в дерево не попадают."""
+    children_by_parent: dict[int | None, list[Category | Location]] = defaultdict(list)
+    for node in nodes:
+        children_by_parent[node.parent_id].append(node)
+
+    def with_children(node: Category | Location) -> dict[str, Any]:
+        return {**tree_node(node), "children": [with_children(child) for child in children_by_parent[node.id]]}
+
+    return [with_children(root) for root in children_by_parent[None]]
+
+
+def category_details(
+    category: Category,
+    breadcrumbs: list[Category],
+    active_children: list[Category],
+    accepts_listings: bool,
+) -> dict[str, Any]:
+    return {
+        "id": category.id,
+        "slug": category.slug,
+        "name": translated(category, "name"),
+        "accepts_listings": accepts_listings,
+        "breadcrumbs": [
+            {"id": crumb.id, "slug": crumb.slug, "name": translated(crumb, "name")} for crumb in breadcrumbs
+        ],
+        "children": [tree_node(child) for child in active_children],
+        "listing_attributes": [category_attribute(link) for link in category.attribute_links],
+    }
+
+
+def category_attribute(link: CategoryListingAttribute) -> dict[str, Any]:
+    attribute = link.attribute
+    return {
+        "id": attribute.id,
+        "slug": attribute.slug,
+        "name": translated(attribute, "name"),
+        "type": attribute.type,
+        "unit": attribute.unit,
+        "is_required": link.is_required,
+        "is_filterable": link.is_filterable,
+        "options": [{"id": option.id, "label": translated(option, "value")} for option in attribute.options],
+    }
+
+
+def current_user(user: User) -> dict[str, Any]:
+    """Профиль вошедшего пользователя — только для него самого."""
+    return {
+        "id": user.id,
+        "name": user.name,
+        "email": user.email,
+        "phone": user.phone,
+        "locale": user.locale,
+        "role": user.role,
+        "member_since": json_date(user.created_at),
+    }
+
+
+def public_user(user: User) -> dict[str, Any]:
+    """Автор объявления глазами посетителя: без email и телефона."""
+    return {"id": user.id, "name": user.name, "member_since": json_date(user.created_at)}
+
+
+def listing_price(listing: Listing) -> dict[str, Any]:
+    return {"amount": listing.price, "currency": listing.currency, "type": listing.price_type}
+
+
+def listing_summary(listing: Listing) -> dict[str, Any]:
+    """Объявление в ленте каталога: только то, что видно в плитке."""
+    cover = listing.cover_image
+    return {
+        "id": listing.id,
+        "title": listing.title,
+        "offer_type": listing.offer_type,
+        "price": listing_price(listing),
+        "category_id": listing.category_id,
+        "location": tree_node(listing.location),
+        "cover_url": cover.url if cover else None,
+        "published_at": json_datetime(listing.published_at),
+    }
+
+
+def listing_card(listing: Listing) -> dict[str, Any]:
+    return {
+        "id": listing.id,
+        "title": listing.title,
+        "description": listing.description,
+        "offer_type": listing.offer_type,
+        "status": listing.status,
+        "price": listing_price(listing),
+        "category": tree_node(listing.category),
+        "location": tree_node(listing.location),
+        "author": public_user(listing.author),
+        "images": [{"id": image.id, "url": image.url} for image in listing.images],
+        "attributes": [attribute_value(value) for value in listing.attribute_values],
+        "views_count": listing.views_count,
+        "published_at": json_datetime(listing.published_at),
+        "expires_at": json_datetime(listing.expires_at),
+    }
+
+
+def attribute_value(value: ListingAttributeValue) -> dict[str, Any]:
+    """Характеристика объявления в готовом для показа виде: «Пробег: 120000 km»."""
+    attribute = value.listing_attribute
+    match attribute.type:
+        case ListingAttributeType.SELECT:
+            shown = translated(value.option, "value") if value.option else None
+        case ListingAttributeType.NUMBER:
+            shown = None if value.value_number is None else float(value.value_number)
+        case ListingAttributeType.TEXT:
+            shown = value.value_text
+        case ListingAttributeType.BOOLEAN:
+            shown = value.value_boolean
+    return {
+        "slug": attribute.slug,
+        "name": translated(attribute, "name"),
+        "type": attribute.type,
+        "unit": attribute.unit,
+        "option_id": value.listing_attribute_option_id,
+        "value": shown,
+    }

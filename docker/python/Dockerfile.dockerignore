@@ -1,0 +1,6 @@
+frontend/
+backend/.env
+backend/.venv/
+backend/.pytest_cache/
+backend/storage/
+**/__pycache__/

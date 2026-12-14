@@ -1,0 +1,32 @@
+.pagination {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 6px;
+  margin-top: 32px;
+}
+
+.pagination a,
+.current {
+  min-width: 40px;
+  height: 40px;
+  padding: 0 14px;
+  display: grid;
+  place-items: center;
+  border-radius: var(--radius-control);
+  font-variant-numeric: tabular-nums;
+}
+
+.pagination a {
+  background: var(--surface-muted);
+}
+
+.pagination a:hover {
+  background: var(--border);
+}
+
+.current {
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}

@@ -1,0 +1,26 @@
+.notFound {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 40px;
+  background: var(--surface-muted);
+  border-radius: var(--radius-panel);
+}
+
+.notFound p {
+  color: var(--muted);
+}
+
+.action {
+  margin-top: 8px;
+  padding: 10px 20px;
+  border-radius: var(--radius-control);
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+}
+
+.action:hover {
+  background: var(--accent-hover);
+}
