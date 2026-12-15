@@ -27,7 +27,7 @@
 }
 
 .rootLink:hover {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .children {
@@ -47,8 +47,8 @@
 }
 
 .childLink:hover {
-  border-color: var(--accent);
-  color: var(--accent);
+  border-color: var(--highlight);
+  color: var(--link);
 }
 
 @media (max-width: 700px) {

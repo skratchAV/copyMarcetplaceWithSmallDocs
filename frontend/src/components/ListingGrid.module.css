@@ -2,7 +2,7 @@
   list-style: none;
   display: grid;
   grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-  gap: 28px 20px;
+  gap: 20px 16px;
 }
 
 .card {
@@ -10,14 +10,33 @@
   flex-direction: column;
   gap: 12px;
   height: 100%;
+  padding: 8px 8px 14px;
+  border-radius: var(--radius-panel);
+  background: var(--surface);
+  border: 1px solid var(--border-subtle);
+  transition:
+    transform 240ms var(--ease-out),
+    box-shadow 240ms var(--ease-out),
+    border-color 240ms var(--ease-out);
+}
+
+.card:hover {
+  transform: translateY(-4px);
+  border-color: var(--border);
+  box-shadow: var(--shadow-lift);
 }
 
 .cover {
-  border-radius: var(--radius-panel);
+  border-radius: calc(var(--radius-panel) - 6px);
+  transition: transform 400ms var(--ease-out);
+}
+
+.card:hover .cover {
+  transform: scale(1.02);
 }
 
 .card:hover .title {
-  color: var(--accent);
+  color: var(--link);
 }
 
 .body {
@@ -25,6 +44,7 @@
   flex-direction: column;
   gap: 6px;
   flex: 1;
+  padding: 0 6px;
 }
 
 .title {

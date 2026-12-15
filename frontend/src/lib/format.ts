@@ -23,6 +23,18 @@ export function formatPrice(price: ListingPrice): string {
   return price.type === "negotiable" ? `${amount}, торг` : amount;
 }
 
+const listingsPluralRules = new Intl.PluralRules("ru-RU");
+const LISTINGS_WORD: Partial<Record<Intl.LDMLPluralRule, string>> = {
+  one: "объявление",
+  few: "объявления",
+  many: "объявлений",
+};
+
+export function formatListingsCount(count: number): string {
+  const word = LISTINGS_WORD[listingsPluralRules.select(count)] ?? "объявления";
+  return `${numberFormat.format(count)} ${word}`;
+}
+
 export function formatDate(isoDate: string | null): string {
   return isoDate ? dateFormat.format(new Date(isoDate)) : "";
 }

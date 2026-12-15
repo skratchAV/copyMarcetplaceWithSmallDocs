@@ -7,6 +7,9 @@
 }
 
 .placeholder {
+  background:
+    radial-gradient(80% 80% at 80% 10%, var(--highlight-soft) 0%, transparent 70%),
+    var(--graphite-850);
   display: flex;
   align-items: center;
   justify-content: center;

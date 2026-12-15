@@ -1,0 +1,43 @@
+.strip {
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  border-radius: var(--radius-panel);
+  border: 1px solid var(--border-subtle);
+  overflow: hidden;
+}
+
+.item {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 28px;
+  background: var(--graphite-850);
+}
+
+.item + .item {
+  border-left: 1px solid var(--border-subtle);
+}
+
+.number {
+  color: var(--highlight);
+  font-size: var(--text-sm);
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.title {
+  font-size: var(--text-lg);
+  letter-spacing: -0.02em;
+}
+
+.description {
+  color: var(--muted);
+}
+
+@media (max-width: 780px) {
+  .item + .item {
+    border-left: none;
+    border-top: 1px solid var(--border-subtle);
+  }
+}

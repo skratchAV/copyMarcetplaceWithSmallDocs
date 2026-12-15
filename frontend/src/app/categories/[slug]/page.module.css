@@ -48,8 +48,8 @@
 }
 
 .subcategories a:hover {
-  background: var(--accent-soft);
-  color: var(--accent);
+  background: var(--highlight-soft);
+  color: var(--link);
 }
 
 .error {
