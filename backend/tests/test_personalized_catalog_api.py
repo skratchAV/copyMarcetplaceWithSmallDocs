@@ -147,15 +147,97 @@ async def test_guest_gets_newest_order(client: AsyncClient, session: AsyncSessio
     assert ids[0] == listed.apple_25k.id
 
 
+def newest_first(listed: Offers) -> list[int]:
+    return [listed.apple_25k.id, listed.dell_16k.id, listed.dell_11k.id, listed.acer_11k.id]
+
+
 async def test_buy_favorite_does_not_shape_sell_results(client: AsyncClient, session: AsyncSession) -> None:
     shop = await laptops(session)
-    wanted = await shop.listing(session, "Apple", 25_000, offer_type=OfferType.BUY)
+    wanted = await shop.listing(session, "Acer", 10_000, offer_type=OfferType.BUY)
     await favorite(client, shop, wanted)
     listed = await offers(session, shop)
 
     ids = await catalog_ids(client, f"category={shop.category.slug}&offer_type=sell", shop.headers)
 
-    assert ids == [listed.apple_25k.id, listed.dell_16k.id, listed.dell_11k.id, listed.acer_11k.id]
+    assert ids == newest_first(listed)
+
+
+async def test_deleted_favorite_listing_is_not_in_profile(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    liked = await acer_favorite(session, client, shop)
+    listed = await offers(session, shop)
+    liked.deleted_at = datetime.now(UTC)
+    await session.commit()
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", shop.headers)
+
+    assert ids == newest_first(listed)
+
+
+async def test_other_users_favorites_are_ignored(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    liked = await acer_favorite(session, client, shop)
+    listed = await offers(session, shop)
+    other_viewer = {"Authorization": f"Bearer {await make_token(session, await make_user(session))}"}
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", other_viewer)
+
+    assert ids == [*newest_first(listed), liked.id]
+
+
+async def test_favorite_in_other_category_is_ignored(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    elsewhere = await shop.listing(session, "Acer", 10_000, category_id=(await make_category(session)).id)
+    await favorite(client, shop, elsewhere)
+    listed = await offers(session, shop)
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", shop.headers)
+
+    assert ids == newest_first(listed)
+
+
+async def test_unpriced_favorite_gives_brand_bonus_only(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    liked = await shop.listing(session, "Acer", None, currency=None)
+    await favorite(client, shop, liked)
+    listed = await offers(session, shop)
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", shop.headers)
+
+    assert ids == [listed.acer_11k.id, listed.apple_25k.id, listed.dell_16k.id, listed.dell_11k.id, liked.id]
+
+
+async def test_usd_price_is_compared_in_mdl(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    await acer_favorite(session, client, shop)
+    listed = await offers(session, shop)
+    # 650 USD = 11 570 MDL (inside the range); at the EUR rate it would fall outside.
+    in_dollars = await shop.listing(session, None, 650, currency=Currency.USD)
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", shop.headers)
+
+    assert ids.index(listed.acer_11k.id) < ids.index(in_dollars.id) < ids.index(listed.dell_11k.id)
+
+
+async def test_closeness_at_range_boundaries(client: AsyncClient, session: AsyncSession) -> None:
+    shop = await laptops(session)
+    liked = await shop.listing(session, None, 12_000)
+    await favorite(client, shop, liked)
+    at_lower_bound = await shop.listing(session, None, 10_000)
+    at_upper_bound = await shop.listing(session, None, 14_400)
+    inside = await shop.listing(session, None, 12_000)
+    a_bit_above = await shop.listing(session, None, 20_000)
+    half_lower_bound = await shop.listing(session, None, 5_000)
+    twice_upper_bound = await shop.listing(session, None, 28_800)
+    unpriced = await shop.listing(session, None, None, currency=None)
+
+    ids = await catalog_ids(client, f"category={shop.category.slug}", shop.headers)
+
+    assert ids == [
+        inside.id, at_upper_bound.id, at_lower_bound.id, liked.id,
+        a_bit_above.id,
+        unpriced.id, twice_upper_bound.id, half_lower_bound.id,
+    ]
 
 
 async def test_removed_favorite_stops_affecting_order(client: AsyncClient, session: AsyncSession) -> None:
