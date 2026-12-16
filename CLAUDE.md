@@ -34,6 +34,7 @@
 - В `next.config.ts` включены `cacheComponents`, `partialPrefetching` и `output: "standalone"` (нужен для Docker-образа).
 - Для разработки фронт запускается локально через npm, не в Docker.
 - Данные берутся из API бэка только в серверных компонентах (`src/lib/api`); адрес — `NEXT_PUBLIC_API_URL`, по умолчанию `http://localhost:8000`.
+- Вход хранится в httpOnly-cookie: запросы с токеном идут только из серверных компонентов и серверных действий, в браузер токен не попадает.
 
 Команды (из `frontend/`):
 
