@@ -11,9 +11,18 @@ const UNEXPECTED_ERROR = "Не удалось отправить сообщен�
 const INVALID_BODY = "Сообщение должно содержать от 1 до 2000 символов";
 const LISTING_INACTIVE = "Объявление больше не активно";
 
+function isPositiveId(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value > 0;
+}
+
+function isCursor(value: unknown): value is number {
+  return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
+}
+
 type SendResult = { message: ChatMessage } | { error: string; canReply: boolean };
 
 export async function startConversation(listingId: number, _prev: FormState, formData: FormData): Promise<FormState> {
+  if (!isPositiveId(listingId)) return { errors: { form: [UNEXPECTED_ERROR] } };
   const token = await getSessionToken();
   if (!token) redirect(`/login?next=${encodeURIComponent(`/listings/${listingId}`)}`);
 
@@ -50,6 +59,7 @@ export async function startConversation(listingId: number, _prev: FormState, for
 }
 
 export async function sendMessage(conversationId: number, body: string): Promise<SendResult> {
+  if (!isPositiveId(conversationId) || typeof body !== "string") return { error: UNEXPECTED_ERROR, canReply: true };
   const token = await getSessionToken();
   if (!token) return { error: UNEXPECTED_ERROR, canReply: true };
 
@@ -76,6 +86,7 @@ async function rejectedMessage(token: string, conversationId: number): Promise<S
 
 /** Забирает новые сообщения и помечает входящие прочитанными, пока диалог открыт. */
 export async function pollMessages(conversationId: number, afterId: number): Promise<ChatMessage[]> {
+  if (!isPositiveId(conversationId) || !isCursor(afterId)) return [];
   const token = await getSessionToken();
   if (!token) return [];
 
