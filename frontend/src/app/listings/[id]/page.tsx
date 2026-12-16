@@ -1,7 +1,9 @@
 import { notFound } from "next/navigation";
 import { Suspense } from "react";
+import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { categoryHref } from "@/components/CategoryTree";
+import { ContactSellerForm } from "@/components/chat/ContactSellerForm";
 import { ListingCover } from "@/components/ListingCover";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { getListing } from "@/lib/api/catalog";
@@ -9,6 +11,7 @@ import { ApiError } from "@/lib/api/client";
 import type { Listing } from "@/lib/api/types";
 import { OfferTypeBadge } from "@/components/OfferTypeBadge";
 import { formatAttributeValue, formatDate, formatPrice } from "@/lib/format";
+import { getViewer } from "@/lib/session";
 import styles from "./page.module.css";
 
 const LISTING_ID_PATTERN = /^\d{1,18}$/;
@@ -82,9 +85,32 @@ async function ListingDetails({ params }: Pick<PageProps<"/listings/[id]">, "par
               )}
             </div>
           )}
+
+          {listing.author && (
+            <Suspense fallback={null}>
+              <ContactSeller listing={listing} authorId={listing.author.id} />
+            </Suspense>
+          )}
         </aside>
       </article>
     </>
+  );
+}
+
+async function ContactSeller({ listing, authorId }: { listing: Listing; authorId: number }) {
+  const viewer = await getViewer();
+  if (viewer?.id === authorId) return null;
+
+  return (
+    <div className={styles.panel}>
+      {viewer ? (
+        <ContactSellerForm listingId={listing.id} />
+      ) : (
+        <Link href={`/login?next=${encodeURIComponent(`/listings/${listing.id}`)}`} className={styles.loginLink}>
+          Войти, чтобы написать продавцу
+        </Link>
+      )}
+    </div>
   );
 }
 

@@ -102,3 +102,22 @@ export type CurrentUser = {
 };
 
 export type FormState = { errors: Record<string, string[]>; values?: Record<string, string> };
+
+export type ChatMessage = {
+  id: number;
+  body: string;
+  created_at: string;
+  is_mine: boolean;
+};
+
+export type ConversationSummary = {
+  id: number;
+  role: "buyer" | "seller";
+  listing: { id: number; title: string; cover_url: string | null; is_deleted: boolean };
+  counterpart: { id: number; name: string };
+  last_message: { body: string; created_at: string; is_mine: boolean } | null;
+  unread_count: number;
+  can_reply: boolean;
+};
+
+export type ConversationDetails = ConversationSummary & { messages: ChatMessage[] };

@@ -1,5 +1,6 @@
 import { cache } from "react";
-import { fetchFromApi } from "./client";
+import { getSessionToken } from "@/lib/session";
+import { fetchFromApi, requestApi } from "./client";
 import type {
   CategoryDetails,
   CategoryNode,
@@ -28,8 +29,12 @@ export function searchListings(query: URLSearchParams): Promise<Paginated<Listin
   return fetchFromApi<Paginated<ListingSummary>>("/listings", query);
 }
 
-/** Каждый запрос карточки засчитывается бэком как просмотр, поэтому в пределах рендера — один запрос. */
+/**
+ * Каждый запрос карточки засчитывается бэком как просмотр, поэтому в пределах рендера — один запрос.
+ * С токеном автору просмотр не засчитывается и снятое объявление ему видно.
+ */
 export const getListing = cache(async (id: string): Promise<Listing> => {
-  const { data } = await fetchFromApi<{ data: Listing }>(`/listings/${encodeURIComponent(id)}`);
+  const token = await getSessionToken();
+  const { data } = await requestApi<{ data: Listing }>(`/listings/${encodeURIComponent(id)}`, { token });
   return data;
 });

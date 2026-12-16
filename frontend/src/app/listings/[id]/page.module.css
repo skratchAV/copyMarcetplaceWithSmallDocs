@@ -126,3 +126,8 @@
   color: var(--muted);
   font-size: var(--text-sm);
 }
+
+.loginLink {
+  color: var(--link);
+  font-weight: 600;
+}
