@@ -101,7 +101,7 @@ async function HomeCategories() {
 
 async function LatestListings() {
   await connection();
-  const { data } = await searchListings(new URLSearchParams({ per_page: String(LATEST_LISTINGS_COUNT) }));
+  const { data } = await searchListings(new URLSearchParams({ sort: "newest", per_page: String(LATEST_LISTINGS_COUNT) }));
   return <ListingGrid listings={data} />;
 }
 

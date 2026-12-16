@@ -7,10 +7,11 @@ import { categoryHref } from "@/components/CategoryTree";
 import { ListingGrid } from "@/components/ListingGrid";
 import { LoadingBlock } from "@/components/LoadingBlock";
 import { Pagination } from "@/components/Pagination";
+import { getSessionToken, getViewer } from "@/lib/session";
 import { getCategory, getLocationTree, searchListings } from "@/lib/api/catalog";
 import { ApiError } from "@/lib/api/client";
 import type { CategoryDetails } from "@/lib/api/types";
-import { buildListingsApiQuery, type PageSearchParams } from "@/lib/catalogSearchParams";
+import { buildListingsApiQuery, hrefWithPage, type PageSearchParams } from "@/lib/catalogSearchParams";
 import styles from "./page.module.css";
 
 export default function CategoryPage({ params, searchParams }: PageProps<"/categories/[slug]">) {
@@ -72,7 +73,11 @@ function SubcategoryLinks({ category }: { category: CategoryDetails }) {
 }
 
 async function CategoryListings({ categorySlug, filters }: { categorySlug: string; filters: PageSearchParams }) {
-  const result = await searchListings(buildListingsApiQuery(filters, categorySlug)).catch(nullOnInvalidFilters);
+  const token = await getSessionToken();
+  const [result, viewer] = await Promise.all([
+    searchListings(buildListingsApiQuery(filters, categorySlug), token).catch(nullOnInvalidFilters),
+    getViewer(),
+  ]);
 
   if (result === null) {
     return <p className={styles.error}>Некорректные параметры фильтра. Измените условия или сбросьте фильтры.</p>;
@@ -84,6 +89,8 @@ async function CategoryListings({ categorySlug, filters }: { categorySlug: strin
       <ListingGrid
         listings={result.data}
         emptyMessage="По этим условиям объявлений нет. Ослабьте фильтры или выберите другой регион."
+        viewerId={viewer?.id}
+        returnPath={hrefWithPage(categoryHref(categorySlug), filters, result.meta.current_page)}
       />
       <Pagination path={categoryHref(categorySlug)} currentPage={result.meta.current_page} lastPage={result.meta.last_page} searchParams={filters} />
     </>

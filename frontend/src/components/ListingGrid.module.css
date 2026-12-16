@@ -80,3 +80,21 @@
   background: var(--surface-muted);
   border-radius: var(--radius-panel);
 }
+
+.item {
+  position: relative;
+}
+
+/* Поверх обложки: 8px — отступ карточки, 4/3 — пропорции обложки. */
+.unavailable {
+  position: absolute;
+  top: 15px;
+  left: 15px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--danger-soft);
+  color: var(--danger);
+  font-size: var(--text-sm);
+  font-weight: 600;
+  pointer-events: none;
+}

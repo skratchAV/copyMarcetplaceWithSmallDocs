@@ -3,6 +3,7 @@ import { Suspense } from "react";
 import Link from "next/link";
 import { Breadcrumbs } from "@/components/Breadcrumbs";
 import { categoryHref } from "@/components/CategoryTree";
+import { FavoriteButton } from "@/components/FavoriteButton";
 import { ContactSellerForm } from "@/components/chat/ContactSellerForm";
 import { ListingCover } from "@/components/ListingCover";
 import { LoadingBlock } from "@/components/LoadingBlock";
@@ -69,6 +70,9 @@ async function ListingDetails({ params }: Pick<PageProps<"/listings/[id]">, "par
             <OfferTypeBadge offerType={listing.offer_type} />
             <h1 className={styles.title}>{listing.title}</h1>
             <strong className={styles.price}>{formatPrice(listing.price)}</strong>
+            <Suspense fallback={null}>
+              <ListingFavorite listing={listing} />
+            </Suspense>
             <dl className={styles.facts}>
               {listing.location && <Fact label="Регион" value={listing.location.name} />}
               <Fact label="Опубликовано" value={formatDate(listing.published_at)} />
@@ -94,6 +98,20 @@ async function ListingDetails({ params }: Pick<PageProps<"/listings/[id]">, "par
         </aside>
       </article>
     </>
+  );
+}
+
+async function ListingFavorite({ listing }: { listing: Listing }) {
+  const viewer = await getViewer();
+  if (viewer?.id === listing.author?.id) return null;
+
+  return (
+    <FavoriteButton
+      listingId={listing.id}
+      initialFavorite={listing.is_favorite}
+      returnPath={`/listings/${listing.id}`}
+      variant="inline"
+    />
   );
 }
 

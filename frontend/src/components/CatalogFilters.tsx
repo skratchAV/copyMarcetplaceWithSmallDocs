@@ -14,7 +14,8 @@ import {
 import { OFFER_TYPE_LABELS } from "@/lib/format";
 import styles from "./CatalogFilters.module.css";
 
-const SORT_LABELS = { newest: "Сначала новые", price_asc: "Сначала дешёвые", price_desc: "Сначала дорогие" };
+// Пустое значение — «по умолчанию»: параметр не уходит на бэк, и тот сам решает, нужен ли персональный порядок.
+const SORT_LABELS = { "": "По умолчанию", newest: "Новые", price_asc: "Сначала дешёвые", price_desc: "Сначала дорогие" };
 const CURRENCIES = ["MDL", "EUR", "USD"];
 
 type CatalogFiltersProps = {
@@ -51,7 +52,7 @@ export function CatalogFilters({ action, attributes, locations, searchParams }: 
         <span>Сортировка</span>
         <select name="sort" defaultValue={readParam(searchParams, "sort")}>
           {Object.entries(SORT_LABELS).map(([value, label]) => (
-            <option key={value} value={value === "newest" ? "" : value}>
+            <option key={value} value={value}>
               {label}
             </option>
           ))}

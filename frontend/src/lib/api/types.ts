@@ -57,6 +57,9 @@ export type ListingSummary = {
   location?: LocationNode;
   cover_url: string | null;
   published_at: string | null;
+  is_favorite: boolean;
+  author_id: number;
+  is_available?: boolean;
 };
 
 export type ListingAttributeValue = {
@@ -81,6 +84,7 @@ export type Listing = {
   images: { id: number; url: string }[];
   attributes: ListingAttributeValue[];
   views_count: number;
+  is_favorite: boolean;
   published_at: string | null;
   expires_at: string | null;
 };

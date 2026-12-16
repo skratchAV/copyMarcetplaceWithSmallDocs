@@ -25,8 +25,9 @@ export async function getLocationTree(): Promise<LocationNode[]> {
   return data;
 }
 
-export function searchListings(query: URLSearchParams): Promise<Paginated<ListingSummary>> {
-  return fetchFromApi<Paginated<ListingSummary>>("/listings", query);
+/** С токеном бэк добавляет `is_favorite` и, если `sort` не передан, выстраивает выдачу под пользователя. */
+export function searchListings(query: URLSearchParams, token?: string | null): Promise<Paginated<ListingSummary>> {
+  return requestApi<Paginated<ListingSummary>>("/listings", { query, token });
 }
 
 /**
