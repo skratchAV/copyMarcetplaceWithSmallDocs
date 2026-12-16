@@ -89,3 +89,16 @@ export type Paginated<T> = {
   data: T[];
   meta: { current_page: number; last_page: number; total: number };
 };
+
+export type CurrentUser = {
+  id: number;
+  name: string;
+  email: string;
+  phone: string;
+  locale: string;
+  role: string;
+  member_since: string | null;
+  unread_messages_count: number;
+};
+
+export type FormState = { errors: Record<string, string[]>; values?: Record<string, string> };
