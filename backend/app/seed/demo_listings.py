@@ -73,14 +73,17 @@ async def seed_demo_listings(session: AsyncSession) -> None:
 
 async def seed_demo_laptops(session: AsyncSession) -> None:
     laptops = await session.scalar(select(Category).where(Category.slug == LAPTOPS_SLUG))
-    if await session.scalar(select(exists().where(Listing.category_id == laptops.id))):
-        return
-
     brand = await session.scalar(
         select(ListingAttribute)
         .where(ListingAttribute.slug == "laptop-brand")
         .options(selectinload(ListingAttribute.options))
     )
+    already_seeded = await session.scalar(
+        select(exists().where(ListingAttributeValue.listing_attribute_id == brand.id))
+    )
+    if already_seeded:
+        return
+
     authors = list(await session.scalars(select(User).limit(AUTHORS_COUNT)))
     locations = list(await session.scalars(select(Location)))
     for option in brand.options:

@@ -1,4 +1,4 @@
-from sqlalchemy import func, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import selectinload
 
@@ -12,8 +12,9 @@ from app.models import (
     ListingAttributeOption,
     ListingAttributeValue,
     Location,
+    User,
 )
-from app.seed.demo_listings import LAPTOP_PRICE_RANGES_MDL, seed_demo_listings
+from app.seed.demo_listings import LAPTOP_PRICE_RANGES_MDL, demo_listing, seed_demo_listings
 from app.seed.reference_data import seed_reference_data
 
 
@@ -108,3 +109,36 @@ async def test_demo_laptops_have_brand_prices_and_seed_is_repeatable(session: As
         .join(ListingAttribute).where(ListingAttribute.slug == "laptop-brand")
     )
     assert brand_options == 6
+
+
+async def test_demo_laptops_are_added_to_database_with_existing_brandless_laptop(session: AsyncSession) -> None:
+    await seed_reference_data(session)
+    await seed_demo_listings(session)
+    laptops = await session.scalar(select(Category).where(Category.slug == "laptops"))
+    await session.execute(delete(Listing).where(Listing.category_id == laptops.id))
+    old_laptop = demo_listing(
+        author=await session.scalar(select(User).limit(1)),
+        category=laptops,
+        location=await session.scalar(select(Location).limit(1)),
+    )
+    session.add(old_laptop)
+    await session.commit()
+
+    for _ in range(2):
+        await seed_demo_listings(session)
+        await session.commit()
+
+    branded = (await session.scalars(
+        select(Listing)
+        .join(ListingAttributeValue, ListingAttributeValue.listing_id == Listing.id)
+        .join(ListingAttribute, ListingAttribute.id == ListingAttributeValue.listing_attribute_id)
+        .where(Listing.category_id == laptops.id, ListingAttribute.slug == "laptop-brand")
+        .options(selectinload(Listing.attribute_values).selectinload(ListingAttributeValue.option))
+    )).all()
+    assert len(branded) == 18
+    assert await session.scalar(
+        select(func.count()).select_from(Listing).where(Listing.category_id == laptops.id)
+    ) == 19
+    for laptop in branded:
+        brand = laptop.attribute_values[0].option.value_ro
+        assert (laptop.price >= 18000) if brand == "Apple" else (laptop.price <= 18000)
