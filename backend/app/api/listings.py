@@ -9,6 +9,7 @@ from sqlalchemy.orm import joinedload, selectinload
 
 from app import presenters
 from app.auth import CurrentUser, OptionalUser
+from app.catalog.favorites import favorite_listing_ids
 from app.catalog.listing_search import catalog_listings_query, read_catalog_search
 from app.catalog.publishing import publish_listing, validate_listing
 from app.database import DbSession
@@ -34,12 +35,14 @@ router = APIRouter()
 
 
 @router.get("/listings")
-async def search_listings(request: Request, session: DbSession) -> dict[str, Any]:
+async def search_listings(request: Request, session: DbSession, viewer: OptionalUser) -> dict[str, Any]:
     search = await read_catalog_search(session, read_query(request))
     query = await catalog_listings_query(session, search)
     query = query.options(joinedload(Listing.location), selectinload(Listing.images))
     page = await paginate(session, query, search.page, search.params.per_page)
-    return paginated_payload(request, page, [presenters.listing_summary(listing) for listing in page.items])
+    favorite_ids = await favorite_listing_ids(session, viewer.id if viewer else None, (item.id for item in page.items))
+    data = [presenters.listing_summary(item, is_favorite=item.id in favorite_ids) for item in page.items]
+    return paginated_payload(request, page, data)
 
 
 @router.get("/listings/{listing_id}")
@@ -53,7 +56,8 @@ async def show_listing(listing_id: str, session: DbSession, viewer: OptionalUser
         raise HTTPException(status.HTTP_404_NOT_FOUND, "Listing not found.")
     if not is_author:
         await _count_view(session, listing)
-    return {"data": presenters.listing_card(listing)}
+    favorite_ids = await favorite_listing_ids(session, viewer.id if viewer else None, [listing.id])
+    return {"data": presenters.listing_card(listing, is_favorite=listing.id in favorite_ids)}
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)

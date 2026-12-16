@@ -98,7 +98,7 @@ def listing_price(listing: Listing) -> dict[str, Any]:
     return {"amount": listing.price, "currency": listing.currency, "type": listing.price_type}
 
 
-def listing_summary(listing: Listing) -> dict[str, Any]:
+def listing_summary(listing: Listing, *, is_favorite: bool = False) -> dict[str, Any]:
     """Объявление в ленте каталога: только то, что видно в плитке."""
     cover = listing.cover_image
     return {
@@ -107,13 +107,15 @@ def listing_summary(listing: Listing) -> dict[str, Any]:
         "offer_type": listing.offer_type,
         "price": listing_price(listing),
         "category_id": listing.category_id,
+        "author_id": listing.user_id,
         "location": tree_node(listing.location),
         "cover_url": cover.url if cover else None,
+        "is_favorite": is_favorite,
         "published_at": json_datetime(listing.published_at),
     }
 
 
-def listing_card(listing: Listing) -> dict[str, Any]:
+def listing_card(listing: Listing, *, is_favorite: bool = False) -> dict[str, Any]:
     return {
         "id": listing.id,
         "title": listing.title,
@@ -129,6 +131,7 @@ def listing_card(listing: Listing) -> dict[str, Any]:
         "views_count": listing.views_count,
         "published_at": json_datetime(listing.published_at),
         "expires_at": json_datetime(listing.expires_at),
+        "is_favorite": is_favorite,
     }
 
 
