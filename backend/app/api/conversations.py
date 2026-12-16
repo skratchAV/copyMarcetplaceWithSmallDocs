@@ -19,6 +19,7 @@ from app.request_input import read_json_object
 
 CONVERSATIONS_PER_PAGE = 20
 MAX_MESSAGE_LENGTH = 2000
+MAX_ID = 2**63 - 1
 
 router = APIRouter()
 
@@ -58,7 +59,7 @@ async def list_conversations(request: Request, session: DbSession, user: Current
     query = (
         select(Conversation)
         .where(messaging.involving(user))
-        .order_by(messaging.latest_message_at().desc(), Conversation.id.desc())
+        .order_by(messaging.latest_message_id().desc(), Conversation.id.desc())
         .options(*messaging.WITH_PARTIES)
     )
     page = await paginate(
@@ -77,7 +78,7 @@ async def show_conversation(conversation_id: str, session: DbSession, user: Curr
 
 @router.get("/conversations/{conversation_id}/messages")
 async def poll_messages(
-    conversation_id: str, session: DbSession, user: CurrentUser, after_id: Annotated[int, Query(ge=0)] = 0
+    conversation_id: str, session: DbSession, user: CurrentUser, after_id: Annotated[int, Query(ge=0, le=MAX_ID)] = 0
 ) -> dict[str, Any]:
     conversation = await messaging.find_participant_conversation(session, user, conversation_id)
     newer = await messaging.messages_after(session, conversation, after_id)

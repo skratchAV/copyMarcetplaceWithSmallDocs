@@ -213,3 +213,13 @@ async def test_message_rate_is_limited(client: AsyncClient, session: AsyncSessio
 
 async def test_guest_gets_401(client: AsyncClient) -> None:
     assert (await client.get("/api/conversations")).status_code == 401
+
+
+async def test_oversized_after_id_is_422(client: AsyncClient, session: AsyncSession) -> None:
+    _, conversation_id, buyer_headers, _ = await start_conversation(client, session, ["Раз"])
+
+    response = await client.get(
+        f"/api/conversations/{conversation_id}/messages", params={"after_id": "99999999999999999999"}, headers=buyer_headers
+    )
+
+    assert response.status_code == 422

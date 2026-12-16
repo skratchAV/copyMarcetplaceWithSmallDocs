@@ -34,10 +34,10 @@ def involving(user: User):
     return or_(Conversation.buyer_id == user.id, Conversation.seller_id == user.id)
 
 
-def latest_message_at():
-    """Время последнего сообщения; пустой диалог сортируется по времени создания."""
-    last = select(func.max(Message.created_at)).where(Message.conversation_id == Conversation.id).scalar_subquery()
-    return func.coalesce(last, Conversation.created_at)
+def latest_message_id():
+    """Порядок по id, как и у курсора опроса и у last_message: created_at у пересекающихся транзакций неупорядочен."""
+    last = select(func.max(Message.id)).where(Message.conversation_id == Conversation.id).scalar_subquery()
+    return func.coalesce(last, 0)
 
 
 async def start_or_continue(session: AsyncSession, buyer: User, listing: Listing, body: str) -> Conversation:
@@ -99,7 +99,7 @@ async def messages_after(session: AsyncSession, conversation: Conversation, afte
         await session.scalars(
             select(Message)
             .where(Message.conversation_id == conversation.id, Message.id > after_id)
-            .order_by(Message.created_at, Message.id)
+            .order_by(Message.id)
         )
     ).all()
 
