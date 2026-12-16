@@ -39,12 +39,15 @@ async def seed_locations(session: AsyncSession) -> None:
 
 
 async def seed_catalog(session: AsyncSession) -> None:
-    car_brand = await _select_attribute(session, "car-brand", "Marca", "Марка", ["Toyota", "BMW", "Mercedes-Benz", "Volkswagen", "Dacia"])
+    car_brand = await _select_attribute(session, "car-brand", "Marca", "Марка", ["Toyota", "BMW", "Mercedes-Benz", "Volkswagen", "Dacia"], is_brand=True)
     manufacture_year = await _number_attribute(session, "manufacture-year", "Anul fabricației", "Год выпуска")
     mileage = await _number_attribute(session, "mileage", "Rulaj", "Пробег", "km")
     rooms = await _select_attribute(session, "rooms", "Număr de camere", "Количество комнат", ["1", "2", "3", "4+"])
     total_area = await _number_attribute(session, "total-area", "Suprafața totală", "Общая площадь", "m²")
-    phone_brand = await _select_attribute(session, "phone-brand", "Marca", "Марка", ["Apple", "Samsung", "Xiaomi"])
+    phone_brand = await _select_attribute(session, "phone-brand", "Marca", "Марка", ["Apple", "Samsung", "Xiaomi"], is_brand=True)
+    laptop_brand = await _select_attribute(
+        session, "laptop-brand", "Marca", "Марка", ["Acer", "Asus", "Dell", "HP", "Lenovo", "Apple"], is_brand=True
+    )
 
     transport = await _category(session, "transport", "Transport", "Транспорт", 0)
     cars = await _category(session, "cars", "Autoturisme", "Легковые автомобили", 0, transport)
@@ -54,7 +57,7 @@ async def seed_catalog(session: AsyncSession) -> None:
     houses = await _category(session, "houses", "Case", "Дома", 1, real_estate)
     electronics = await _category(session, "electronics", "Electronice", "Электроника", 2)
     phones = await _category(session, "phones", "Telefoane", "Телефоны", 0, electronics)
-    await _category(session, "laptops", "Laptopuri", "Ноутбуки", 1, electronics)
+    laptops = await _category(session, "laptops", "Laptopuri", "Ноутбуки", 1, electronics)
 
     await _link(session, cars, car_brand, position=0, is_required=True)
     await _link(session, cars, manufacture_year, position=1, is_required=True)
@@ -65,6 +68,7 @@ async def seed_catalog(session: AsyncSession) -> None:
     await _link(session, apartments, total_area, position=1, is_required=True)
     await _link(session, houses, total_area, position=0, is_required=True)
     await _link(session, phones, phone_brand, position=0, is_required=True)
+    await _link(session, laptops, laptop_brand, position=0, is_required=True)
 
 
 async def _upsert[Record: (Category, Location, ListingAttribute)](
@@ -98,10 +102,11 @@ async def _number_attribute(
 
 
 async def _select_attribute(
-    session: AsyncSession, slug: str, name_ro: str, name_ru: str, options: list[str]
+    session: AsyncSession, slug: str, name_ro: str, name_ru: str, options: list[str], is_brand: bool = False
 ) -> ListingAttribute:
     attribute = await _upsert(
-        session, ListingAttribute, slug, name_ro=name_ro, name_ru=name_ru, type=ListingAttributeType.SELECT
+        session, ListingAttribute, slug,
+        name_ro=name_ro, name_ru=name_ru, type=ListingAttributeType.SELECT, is_brand=is_brand,
     )
     for position, value in enumerate(options):
         option = await session.scalar(

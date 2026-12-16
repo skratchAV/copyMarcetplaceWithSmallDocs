@@ -23,6 +23,17 @@ from app.models import (
 
 LISTINGS_COUNT = 30
 AUTHORS_COUNT = 5
+LAPTOPS_SLUG = "laptops"
+LAPTOPS_PER_BRAND = 3
+LAPTOP_PRICE_RANGES_MDL = {
+    "Acer": (6000, 14000),
+    "Asus": (6000, 14000),
+    "HP": (6000, 14000),
+    "Lenovo": (6000, 14000),
+    "Dell": (8000, 18000),
+    "Apple": (18000, 40000),
+}
+LAPTOP_MODELS = ["Pro", "Air", "Slim", "Book", "Gaming", "Ultra"]
 DEMO_PASSWORD = "password"
 TEST_USER_EMAIL = "test@example.com"
 
@@ -56,6 +67,38 @@ async def seed_demo_listings(session: AsyncSession) -> None:
             )
             for link in category.attribute_links
         )
+    await session.flush()
+    await seed_demo_laptops(session)
+
+
+async def seed_demo_laptops(session: AsyncSession) -> None:
+    laptops = await session.scalar(select(Category).where(Category.slug == LAPTOPS_SLUG))
+    if await session.scalar(select(exists().where(Listing.category_id == laptops.id))):
+        return
+
+    brand = await session.scalar(
+        select(ListingAttribute)
+        .where(ListingAttribute.slug == "laptop-brand")
+        .options(selectinload(ListingAttribute.options))
+    )
+    authors = list(await session.scalars(select(User).limit(AUTHORS_COUNT)))
+    locations = list(await session.scalars(select(Location)))
+    for option in brand.options:
+        low, high = LAPTOP_PRICE_RANGES_MDL[option.value_ro]
+        for _ in range(LAPTOPS_PER_BRAND):
+            listing = demo_listing(author=random.choice(authors), category=laptops, location=random.choice(locations))
+            listing.title = f"{option.value_ro} {random.choice(LAPTOP_MODELS)} {random.randint(13, 17)}"
+            listing.price = random.randint(low, high)
+            listing.currency = Currency.MDL
+            session.add(listing)
+            await session.flush()
+            session.add_all(
+                ListingImage(listing_id=listing.id, path=f"listings/{faker.uuid4()}.jpg", position=position)
+                for position in range(random.randint(1, 2))
+            )
+            session.add(ListingAttributeValue(
+                listing_id=listing.id, listing_attribute_id=brand.id, listing_attribute_option_id=option.id
+            ))
     await session.flush()
 
 
@@ -114,7 +157,7 @@ def _leaf_categories_with_attributes():
     child = aliased(Category)
     return (
         select(Category)
-        .where(~exists().where(child.parent_id == Category.id))
+        .where(~exists().where(child.parent_id == Category.id), Category.slug != LAPTOPS_SLUG)
         .options(
             selectinload(Category.attribute_links)
             .selectinload(CategoryListingAttribute.attribute)

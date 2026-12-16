@@ -1,3 +1,4 @@
+from decimal import Decimal
 from pathlib import Path
 
 from pydantic_settings import BaseSettings, SettingsConfigDict
@@ -11,6 +12,8 @@ class Settings(BaseSettings):
 
     database_url: str = "postgresql+asyncpg://marketplace:marketplace@localhost:5432/marketplace"
     public_url: str = "http://localhost:8000"
+    mdl_per_eur: Decimal = Decimal("19.50")
+    mdl_per_usd: Decimal = Decimal("17.80")
 
     @property
     def public_storage_url(self) -> str:

@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, UniqueConstraint, true
+from sqlalchemy import BigInteger, Boolean, ForeignKey, Integer, String, UniqueConstraint, false, true
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.enums import ListingAttributeType
@@ -46,6 +46,7 @@ class ListingAttribute(IdPrimaryKey, Timestamps, Base):
     name_ru: Mapped[str] = mapped_column(String(255))
     type: Mapped[ListingAttributeType] = mapped_column(string_enum(ListingAttributeType))
     unit: Mapped[str | None] = mapped_column(String(20))
+    is_brand: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
     options: Mapped[list[ListingAttributeOption]] = relationship(
         back_populates="listing_attribute",
