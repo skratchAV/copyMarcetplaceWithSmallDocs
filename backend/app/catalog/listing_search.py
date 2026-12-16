@@ -17,6 +17,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy.orm import joinedload
 
 from app.catalog.hierarchy import self_and_descendant_ids
+from app.catalog.personalized_order import personalized_order
 from app.enums import Currency, ListingAttributeType, OfferType
 from app.errors import ErrorBag
 from app.models import Category, CategoryListingAttribute, Listing, ListingAttribute, ListingAttributeValue, Location
@@ -36,7 +37,7 @@ class CatalogSearchParams(BaseModel):
     price_min: NonNegativeInt | None = None
     price_max: NonNegativeInt | None = None
     filters: dict[str, Any] | None = None
-    sort: CatalogSort = "newest"
+    sort: CatalogSort | None = None
     per_page: int = Field(20, ge=1, le=50)
 
 
@@ -81,7 +82,10 @@ async def _find_by_slug[Node: (Category, Location)](
     return node
 
 
-async def catalog_listings_query(session: AsyncSession, search: CatalogSearch) -> Select[tuple[Listing]]:
+async def catalog_listings_query(
+    session: AsyncSession, search: CatalogSearch, viewer_id: int | None = None
+) -> Select[tuple[Listing]]:
+    """Без явной сортировки вошедший пользователь получает порядок по своему избранному."""
     params = search.params
     query = select(Listing).where(Listing.visible_in_catalog())
     if search.category is not None:
@@ -102,16 +106,18 @@ async def catalog_listings_query(session: AsyncSession, search: CatalogSearch) -
             query = query.where(Listing.price >= params.price_min)
         if params.price_max is not None:
             query = query.where(Listing.price <= params.price_max)
+    if viewer_id is not None and params.sort is None:
+        return query.order_by(*personalized_order(viewer_id))
     return query.order_by(*_sort_order(params.sort), Listing.id.desc())
 
 
-def _sort_order(sort: CatalogSort) -> list[ColumnElement[Any]]:
+def _sort_order(sort: CatalogSort | None) -> list[ColumnElement[Any]]:
     match sort:
         case "price_asc":
             return [Listing.price.asc()]
         case "price_desc":
             return [Listing.price.desc()]
-        case "newest":
+        case "newest" | None:
             return [Listing.published_at.desc()]
 
 

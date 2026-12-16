@@ -37,10 +37,11 @@ router = APIRouter()
 @router.get("/listings")
 async def search_listings(request: Request, session: DbSession, viewer: OptionalUser) -> dict[str, Any]:
     search = await read_catalog_search(session, read_query(request))
-    query = await catalog_listings_query(session, search)
+    viewer_id = viewer.id if viewer else None
+    query = await catalog_listings_query(session, search, viewer_id)
     query = query.options(joinedload(Listing.location), selectinload(Listing.images))
     page = await paginate(session, query, search.page, search.params.per_page)
-    favorite_ids = await favorite_listing_ids(session, viewer.id if viewer else None, (item.id for item in page.items))
+    favorite_ids = await favorite_listing_ids(session, viewer_id, (item.id for item in page.items))
     data = [presenters.listing_summary(item, is_favorite=item.id in favorite_ids) for item in page.items]
     return paginated_payload(request, page, data)
 
