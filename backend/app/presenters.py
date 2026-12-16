@@ -10,9 +10,11 @@ from app.locale import translated
 from app.models import (
     Category,
     CategoryListingAttribute,
+    Conversation,
     Listing,
     ListingAttributeValue,
     Location,
+    Message,
     User,
 )
 
@@ -149,4 +151,43 @@ def attribute_value(value: ListingAttributeValue) -> dict[str, Any]:
         "unit": attribute.unit,
         "option_id": value.listing_attribute_option_id,
         "value": shown,
+    }
+
+
+def chat_message(message: Message, viewer_id: int) -> dict[str, Any]:
+    return {
+        "id": message.id,
+        "body": message.body,
+        "created_at": json_datetime(message.created_at),
+        "is_mine": message.sender_id == viewer_id,
+    }
+
+
+def conversation_summary(
+    conversation: Conversation, viewer_id: int, last_message: Message | None, unread_count: int, now: datetime
+) -> dict[str, Any]:
+    """Диалог глазами одного из участников; объявление может быть уже снято или удалено."""
+    listing = conversation.listing
+    is_buyer = conversation.buyer_id == viewer_id
+    counterpart = conversation.seller if is_buyer else conversation.buyer
+    cover = listing.cover_image
+    return {
+        "id": conversation.id,
+        "role": "buyer" if is_buyer else "seller",
+        "listing": {
+            "id": listing.id,
+            "title": listing.title,
+            "cover_url": cover.url if cover else None,
+            "is_deleted": listing.deleted_at is not None,
+        },
+        "counterpart": {"id": counterpart.id, "name": counterpart.name},
+        "last_message": None
+        if last_message is None
+        else {
+            "body": last_message.body,
+            "created_at": json_datetime(last_message.created_at),
+            "is_mine": last_message.sender_id == viewer_id,
+        },
+        "unread_count": unread_count,
+        "can_reply": listing.is_visible_in_catalog(now),
     }

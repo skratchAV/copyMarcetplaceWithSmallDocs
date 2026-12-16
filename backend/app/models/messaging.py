@@ -8,6 +8,8 @@ from sqlalchemy import BigInteger, ForeignKey, Index, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.models.base import Base, IdPrimaryKey, Timestamps
+from app.models.listings import Listing
+from app.models.users import User
 
 
 class Conversation(IdPrimaryKey, Timestamps, Base):
@@ -18,6 +20,9 @@ class Conversation(IdPrimaryKey, Timestamps, Base):
     buyer_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
     seller_id: Mapped[int] = mapped_column(BigInteger, ForeignKey("users.id", ondelete="CASCADE"))
 
+    listing: Mapped[Listing] = relationship(lazy="raise")
+    buyer: Mapped[User] = relationship(foreign_keys=[buyer_id], lazy="raise")
+    seller: Mapped[User] = relationship(foreign_keys=[seller_id], lazy="raise")
     messages: Mapped[list[Message]] = relationship(order_by="(Message.created_at, Message.id)", lazy="raise")
 
     def has_participant(self, user_id: int) -> bool:

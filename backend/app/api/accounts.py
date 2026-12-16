@@ -10,6 +10,7 @@ from app import presenters
 from app.auth import BCRYPT_MAX_PASSWORD_BYTES, CurrentToken, CurrentUser, hash_password, issue_token, password_matches
 from app.database import DbSession
 from app.errors import ErrorBag, InvalidInput
+from app.messaging.conversations import unread_count_for
 from app.models import User
 from app.rate_limit import limit_auth_attempts
 from app.request_input import read_json_object
@@ -86,8 +87,9 @@ async def logout(session: DbSession, token: CurrentToken) -> Response:
 
 
 @router.get("/me")
-async def me(user: CurrentUser) -> dict[str, Any]:
-    return {"data": presenters.current_user(user)}
+async def me(session: DbSession, user: CurrentUser) -> dict[str, Any]:
+    unread_messages_count = await unread_count_for(session, user.id)
+    return {"data": {**presenters.current_user(user), "unread_messages_count": unread_messages_count}}
 
 
 async def _check_contacts_are_free(session: DbSession, bag: ErrorBag, data: dict[str, Any]) -> None:

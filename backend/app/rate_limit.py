@@ -4,6 +4,8 @@ from collections import deque
 
 from fastapi import HTTPException, Request, status
 
+from app.auth import CurrentUser
+
 
 class AttemptLimiter:
     """Счётчик попыток в скользящем окне; живёт в памяти процесса, поэтому рассчитан на один воркер."""
@@ -30,14 +32,23 @@ class AttemptLimiter:
 
 # Защищает вход и регистрацию от перебора паролей.
 auth_attempts = AttemptLimiter(max_attempts=6, window_seconds=60)
+# Не даёт заспамить продавцов сообщениями.
+message_attempts = AttemptLimiter(max_attempts=30, window_seconds=60)
 
 
-async def limit_auth_attempts(request: Request) -> None:
-    client_address = request.client.host if request.client else "unknown"
-    wait_seconds = auth_attempts.seconds_until_allowed(client_address)
+def _reject_if_limited(limiter: AttemptLimiter, key: str) -> None:
+    wait_seconds = limiter.seconds_until_allowed(key)
     if wait_seconds is not None:
         raise HTTPException(
             status.HTTP_429_TOO_MANY_REQUESTS,
             "Too Many Attempts.",
             headers={"Retry-After": str(math.ceil(wait_seconds))},
         )
+
+
+async def limit_auth_attempts(request: Request) -> None:
+    _reject_if_limited(auth_attempts, request.client.host if request.client else "unknown")
+
+
+async def limit_message_attempts(user: CurrentUser) -> None:
+    _reject_if_limited(message_attempts, str(user.id))

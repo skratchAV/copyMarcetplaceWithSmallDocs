@@ -13,7 +13,7 @@ from app.config import BACKEND_DIR, settings
 from app.database import get_session
 from app.main import app
 from app.models import Base
-from app.rate_limit import auth_attempts
+from app.rate_limit import auth_attempts, message_attempts
 from app.seed.reference_data import seed_reference_data
 
 # Тесты работают с отдельной базой <имя>_test, чтобы не стирать данные разработки.
@@ -41,6 +41,7 @@ async def empty_database() -> None:
 @pytest.fixture(autouse=True)
 def fresh_auth_attempts() -> Iterator[None]:
     auth_attempts.reset()
+    message_attempts.reset()
     yield
 
 
