@@ -12,6 +12,7 @@ from app.auth import CurrentUser, OptionalUser
 from app.catalog.favorites import favorite_listing_ids
 from app.catalog.listing_search import catalog_listings_query, read_catalog_search
 from app.catalog.publishing import publish_listing, validate_listing
+from app.catalog.similar_listings import similar_listings_query
 from app.database import DbSession
 from app.models import Listing, ListingAttributeValue
 from app.pagination import page_number, paginate, paginated_payload
@@ -60,6 +61,19 @@ async def show_listing(listing_id: str, session: DbSession, viewer: OptionalUser
         await _count_view(session, listing)
     favorite_ids = await favorite_listing_ids(session, viewer.id if viewer else None, [listing.id])
     return {"data": presenters.listing_card(listing, is_favorite=listing.id in favorite_ids)}
+
+
+@router.get("/listings/{listing_id}/similar")
+async def similar_listings(listing_id: str, session: DbSession, viewer: OptionalUser) -> dict[str, Any]:
+    """Похожие показываются только у объявления, которое зритель может открыть; просмотр не засчитывается."""
+    source = await _load_card(session, listing_id) if LISTING_ID.fullmatch(listing_id) else None
+    is_author = source is not None and viewer is not None and viewer.id == source.user_id
+    if source is None or (not is_author and not source.is_visible_in_catalog(datetime.now(UTC))):
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "Listing not found.")
+    listings = list(await session.scalars(similar_listings_query(source)))
+    viewer_id = viewer.id if viewer else None
+    favorite_ids = await favorite_listing_ids(session, viewer_id, (item.id for item in listings))
+    return {"data": [presenters.listing_summary(item, is_favorite=item.id in favorite_ids) for item in listings]}
 
 
 @router.get("/me/listings")

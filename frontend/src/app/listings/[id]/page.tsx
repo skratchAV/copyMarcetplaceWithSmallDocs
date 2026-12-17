@@ -6,8 +6,9 @@ import { categoryHref } from "@/components/CategoryTree";
 import { FavoriteButton } from "@/components/FavoriteButton";
 import { ContactSellerForm } from "@/components/chat/ContactSellerForm";
 import { ListingCover } from "@/components/ListingCover";
+import { ListingGrid } from "@/components/ListingGrid";
 import { LoadingBlock } from "@/components/LoadingBlock";
-import { getListing } from "@/lib/api/catalog";
+import { getListing, getSimilarListings } from "@/lib/api/catalog";
 import { ApiError } from "@/lib/api/client";
 import type { Listing } from "@/lib/api/types";
 import { OfferTypeBadge } from "@/components/OfferTypeBadge";
@@ -97,7 +98,23 @@ async function ListingDetails({ params }: Pick<PageProps<"/listings/[id]">, "par
           )}
         </aside>
       </article>
+
+      <Suspense fallback={null}>
+        <SimilarListings listingId={listing.id} />
+      </Suspense>
     </>
+  );
+}
+
+async function SimilarListings({ listingId }: { listingId: number }) {
+  const [listings, viewer] = await Promise.all([getSimilarListings(String(listingId)), getViewer()]);
+  if (listings.length === 0) return null;
+
+  return (
+    <section className={styles.similar}>
+      <h2>Похожие объявления</h2>
+      <ListingGrid listings={listings} viewerId={viewer?.id ?? null} returnPath={`/listings/${listingId}`} />
+    </section>
   );
 }
 

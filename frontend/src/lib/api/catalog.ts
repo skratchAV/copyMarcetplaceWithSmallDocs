@@ -30,6 +30,15 @@ export function searchListings(query: URLSearchParams, token?: string | null): P
   return requestApi<Paginated<ListingSummary>>("/listings", { query, token });
 }
 
+/** Просмотр не засчитывается; с токеном бэк отмечает `is_favorite` и показывает похожие для снятого объявления автора. */
+export async function getSimilarListings(id: string): Promise<ListingSummary[]> {
+  const token = await getSessionToken();
+  const { data } = await requestApi<{ data: ListingSummary[] }>(`/listings/${encodeURIComponent(id)}/similar`, {
+    token,
+  });
+  return data;
+}
+
 /**
  * Каждый запрос карточки засчитывается бэком как просмотр, поэтому в пределах рендера — один запрос.
  * С токеном автору просмотр не засчитывается и снятое объявление ему видно.

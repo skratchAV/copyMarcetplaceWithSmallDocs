@@ -131,3 +131,10 @@
   color: var(--link);
   font-weight: 600;
 }
+
+.similar {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  margin-top: 48px;
+}
