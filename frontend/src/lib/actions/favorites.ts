@@ -1,6 +1,5 @@
 "use server";
 
-import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import { ApiError, requestApi } from "@/lib/api/client";
 import { safeNextPath } from "@/lib/safeNextPath";
@@ -29,7 +28,5 @@ export async function setFavorite(listingId: number, favorite: boolean, returnPa
   // redirect бросает исключение, поэтому вызывается вне try, иначе catch его проглотил бы.
   if (unauthenticated) redirect(loginPath);
 
-  // Порядок каталога зависит от избранного, поэтому устаревает кэш браузера для всех страниц.
-  revalidatePath("/", "layout");
   return { ok: true };
 }

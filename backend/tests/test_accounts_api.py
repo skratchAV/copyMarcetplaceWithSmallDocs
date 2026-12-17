@@ -93,3 +93,34 @@ async def test_logout_revokes_current_token(client: AsyncClient, session: AsyncS
 async def test_profile_requires_authentication(client: AsyncClient) -> None:
     assert (await client.get("/api/me")).status_code == 401
     assert (await client.get("/api/me", headers={"Authorization": "Bearer forged"})).status_code == 401
+
+
+async def test_login_throttling_is_per_account_not_per_host(client: AsyncClient) -> None:
+    for _ in range(6):
+        await client.post("/api/auth/login", json={"login": "first@example.com", "password": "x"})
+
+    other = await client.post("/api/auth/login", json={"login": "second@example.com", "password": "x"})
+    same = await client.post("/api/auth/login", json={"login": "first@example.com", "password": "x"})
+
+    assert other.status_code == 422
+    assert same.status_code == 429
+
+
+async def test_login_throttling_ignores_case_and_whitespace_of_the_account(client: AsyncClient) -> None:
+    for _ in range(6):
+        await client.post("/api/auth/login", json={"login": "first@example.com", "password": "x"})
+
+    response = await client.post("/api/auth/login", json={"login": "  First@Example.com ", "password": "x"})
+
+    assert response.status_code == 429
+
+
+async def test_registration_throttling_is_per_email(client: AsyncClient) -> None:
+    for _ in range(6):
+        await client.post("/api/auth/register", json={"email": "first@example.com"})
+
+    other = await client.post("/api/auth/register", json={"email": "second@example.com"})
+    same = await client.post("/api/auth/register", json={"email": "first@example.com"})
+
+    assert other.status_code == 422
+    assert same.status_code == 429

@@ -5,6 +5,7 @@ from collections import deque
 from fastapi import HTTPException, Request, status
 
 from app.auth import CurrentUser
+from app.request_input import read_json_object
 
 
 class AttemptLimiter:
@@ -46,8 +47,19 @@ def _reject_if_limited(limiter: AttemptLimiter, key: str) -> None:
         )
 
 
+async def _submitted_identity(request: Request) -> str:
+    """Лимит считается на пару (адрес, аккаунт): все входы идут с адреса Next-сервера, и общий счётчик блокировал бы всех."""
+    try:
+        data = await read_json_object(request)
+    except HTTPException:
+        return ""
+    identity = data.get("email") or data.get("login")
+    return identity.strip().lower() if isinstance(identity, str) else ""
+
+
 async def limit_auth_attempts(request: Request) -> None:
-    _reject_if_limited(auth_attempts, request.client.host if request.client else "unknown")
+    host = request.client.host if request.client else "unknown"
+    _reject_if_limited(auth_attempts, f"{host}|{await _submitted_identity(request)}")
 
 
 async def limit_message_attempts(user: CurrentUser) -> None:

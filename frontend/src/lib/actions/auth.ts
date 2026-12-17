@@ -2,14 +2,14 @@
 
 import { redirect } from "next/navigation";
 import { ApiError, requestApi } from "@/lib/api/client";
-import type { CurrentUser, FormState } from "@/lib/api/types";
+import type { FormState } from "@/lib/api/types";
 import { safeNextPath } from "@/lib/safeNextPath";
 import { clearSessionToken, getSessionToken, saveSessionToken } from "@/lib/session";
 
 const TOO_MANY_ATTEMPTS = "Слишком много попыток, попробуйте через минуту";
 const UNEXPECTED_ERROR = "Не удалось выполнить запрос, попробуйте ещё раз";
 
-type AuthResponse = { token: string; user: CurrentUser };
+type AuthResponse = { token: string };
 
 const LOGIN_FIELDS = ["login"] as const;
 const REGISTER_FIELDS = ["name", "email", "phone"] as const;

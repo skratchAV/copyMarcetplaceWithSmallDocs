@@ -53,6 +53,7 @@ docker build -t marketplace-frontend ./frontend
 # адрес API встраивается в бандл при сборке:
 # docker build --build-arg NEXT_PUBLIC_API_URL=http://<host>:8000 -t marketplace-frontend ./frontend
 docker run -d -p 3000:3000 --name marketplace-frontend marketplace-frontend   # http://<host>:3000
+# по обычному HTTP (без TLS) cookie входа с флагом Secure браузер отбрасывает: добавьте -e SESSION_COOKIE_SECURE=false
 ```
 
 ## Бэк (`backend/`)
@@ -82,6 +83,8 @@ docker compose down                                      # остановить
 
 - Секреты в git не коммитим: `.env` игнорируется, в репозитории только `.env.example`.
 - Фронт и бэк общаются по HTTP API (бэк на порту 8000).
+- Разработка ведётся локально, в отдельной ветке от `main`, а не в worktree: контейнер бэка монтирует `backend/` этой папки. В `main` напрямую не коммитим.
+- Коммит, пуш и merge request — только после явного одобрения владельца проекта. До одобрения изменения остаются незакоммиченными в ветке.
 
 ## Документация
 

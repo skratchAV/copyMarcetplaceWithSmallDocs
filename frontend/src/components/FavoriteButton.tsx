@@ -12,7 +12,10 @@ type FavoriteButtonProps = {
 };
 
 export function FavoriteButton({ listingId, initialFavorite, returnPath, variant = "overlay" }: FavoriteButtonProps) {
-  const [favorite, setOptimisticFavorite] = useOptimistic(initialFavorite);
+  // Страницы не перерисовываются после клика (иначе каталог перестроился бы под новое избранное),
+  // поэтому подтверждённое состояние хранится здесь.
+  const [confirmed, setConfirmed] = useState(initialFavorite);
+  const [favorite, setOptimisticFavorite] = useOptimistic(confirmed);
   const [pending, startTransition] = useTransition();
   const [error, setError] = useState<string | null>(null);
   const label = favorite ? "Убрать из избранного" : "В избранное";
@@ -22,7 +25,8 @@ export function FavoriteButton({ listingId, initialFavorite, returnPath, variant
     startTransition(async () => {
       setOptimisticFavorite(!favorite);
       const result = await setFavorite(listingId, !favorite, returnPath);
-      if (!result.ok) setError(result.error);
+      if (result.ok) setConfirmed(!favorite);
+      else setError(result.error);
     });
   };
 

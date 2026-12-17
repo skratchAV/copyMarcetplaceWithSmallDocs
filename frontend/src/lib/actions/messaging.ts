@@ -19,7 +19,8 @@ function isCursor(value: unknown): value is number {
   return typeof value === "number" && Number.isSafeInteger(value) && value >= 0;
 }
 
-type SendResult = { message: ChatMessage } | { error: string; canReply: boolean };
+export type SendResult = { message: ChatMessage } | { unauthenticated: true } | { error: string; canReply: boolean };
+export type PollResult = { unauthenticated: true } | { messages: ChatMessage[]; markedRead: boolean };
 
 export async function startConversation(listingId: number, _prev: FormState, formData: FormData): Promise<FormState> {
   if (!isPositiveId(listingId)) return { errors: { form: [UNEXPECTED_ERROR] } };
@@ -61,7 +62,7 @@ export async function startConversation(listingId: number, _prev: FormState, for
 export async function sendMessage(conversationId: number, body: string): Promise<SendResult> {
   if (!isPositiveId(conversationId) || typeof body !== "string") return { error: UNEXPECTED_ERROR, canReply: true };
   const token = await getSessionToken();
-  if (!token) return { error: UNEXPECTED_ERROR, canReply: true };
+  if (!token) return { unauthenticated: true };
 
   try {
     const { data } = await requestApi<{ data: ChatMessage }>(`/conversations/${conversationId}/messages`, {
@@ -71,6 +72,7 @@ export async function sendMessage(conversationId: number, body: string): Promise
     });
     return { message: data };
   } catch (error) {
+    if (error instanceof ApiError && error.isUnauthenticated) return { unauthenticated: true };
     if (error instanceof ApiError && error.isValidationError) return rejectedMessage(token, conversationId);
     if (error instanceof ApiError && error.status === 429) return { error: TOO_MANY_MESSAGES, canReply: true };
     return { error: UNEXPECTED_ERROR, canReply: true };
@@ -84,21 +86,35 @@ async function rejectedMessage(token: string, conversationId: number): Promise<S
   return { error: INVALID_BODY, canReply: true };
 }
 
-/** Забирает новые сообщения и помечает входящие прочитанными, пока диалог открыт. */
-export async function pollMessages(conversationId: number, afterId: number): Promise<ChatMessage[]> {
-  if (!isPositiveId(conversationId) || !isCursor(afterId)) return [];
+/**
+ * Забирает новые сообщения; входящие помечает прочитанными, если они пришли
+ * или если `markRead` просит пометить уже показанные при открытии диалога.
+ */
+export async function pollMessages(conversationId: number, afterId: number, markRead: boolean): Promise<PollResult> {
+  const nothingNew: PollResult = { messages: [], markedRead: false };
+  if (!isPositiveId(conversationId) || !isCursor(afterId) || typeof markRead !== "boolean") return nothingNew;
   const token = await getSessionToken();
-  if (!token) return [];
+  if (!token) return { unauthenticated: true };
 
+  let messages: ChatMessage[];
   try {
     const { data } = await requestApi<{ data: ChatMessage[] }>(`/conversations/${conversationId}/messages`, {
       token,
       query: new URLSearchParams({ after_id: String(afterId) }),
     });
-    await requestApi(`/conversations/${conversationId}/read`, { method: "POST", token });
-    return data;
-  } catch {
+    messages = data;
+  } catch (error) {
+    if (error instanceof ApiError && error.isUnauthenticated) return { unauthenticated: true };
     // Опрос повторится через интервал; сбой сети не должен ломать открытый диалог.
-    return [];
+    return nothingNew;
   }
+
+  if (!markRead && messages.every((message) => message.is_mine)) return { messages, markedRead: false };
+  try {
+    await requestApi(`/conversations/${conversationId}/read`, { method: "POST", token });
+  } catch {
+    // Сообщения уже получены; пометка повторится со следующим опросом, если придут новые.
+    return { messages, markedRead: false };
+  }
+  return { messages, markedRead: true };
 }

@@ -1,5 +1,6 @@
 "use client";
 
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState, useTransition } from "react";
 import { pollMessages, sendMessage } from "@/lib/actions/messaging";
 import type { ChatMessage } from "@/lib/api/types";
@@ -13,31 +14,54 @@ const timeFormat = new Intl.DateTimeFormat("ru-RU", { day: "numeric", month: "sh
 
 type ConversationThreadProps = { conversationId: number; initialMessages: ChatMessage[]; initialCanReply: boolean };
 
-function appendNew(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
+function mergeById(current: ChatMessage[], incoming: ChatMessage[]): ChatMessage[] {
   const knownIds = new Set(current.map((message) => message.id));
   const fresh = incoming.filter((message) => !knownIds.has(message.id));
-  return fresh.length > 0 ? [...current, ...fresh] : current;
+  return fresh.length > 0 ? [...current, ...fresh].sort((a, b) => a.id - b.id) : current;
 }
 
 export function ConversationThread({ conversationId, initialMessages, initialCanReply }: ConversationThreadProps) {
+  const router = useRouter();
   const [messages, setMessages] = useState(initialMessages);
   const [canReply, setCanReply] = useState(initialCanReply);
   const [draft, setDraft] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [sending, startSending] = useTransition();
-  const lastIdRef = useRef(initialMessages.at(-1)?.id ?? 0);
+  // Курсор двигают только сообщения, полученные опросом: собственное отправленное
+  // может обогнать сообщение собеседника, и тогда курсор пропустил бы его навсегда.
+  const cursorRef = useRef(initialMessages.at(-1)?.id ?? 0);
+  const pollingRef = useRef(false);
+  const needsMarkReadRef = useRef(true);
   const listRef = useRef<HTMLUListElement>(null);
+  const loginPath = `/login?next=${encodeURIComponent(`/messages/${conversationId}`)}`;
 
   const lastId = messages.at(-1)?.id ?? 0;
   useEffect(() => {
-    lastIdRef.current = lastId;
     if (listRef.current) listRef.current.scrollTop = listRef.current.scrollHeight;
   }, [lastId]);
 
   const fetchNewMessages = useCallback(async () => {
-    const incoming = await pollMessages(conversationId, lastIdRef.current);
-    if (incoming.length > 0) setMessages((current) => appendNew(current, incoming));
-  }, [conversationId]);
+    if (pollingRef.current) return;
+    pollingRef.current = true;
+    try {
+      const result = await pollMessages(conversationId, cursorRef.current, needsMarkReadRef.current);
+      if ("unauthenticated" in result) {
+        router.replace(loginPath);
+        return;
+      }
+      const { messages: incoming, markedRead } = result;
+      if (incoming.length > 0) {
+        cursorRef.current = Math.max(cursorRef.current, ...incoming.map((message) => message.id));
+        setMessages((current) => mergeById(current, incoming));
+      }
+      if (markedRead) needsMarkReadRef.current = false;
+      else if (incoming.some((message) => !message.is_mine)) needsMarkReadRef.current = true;
+      // Счётчик непрочитанных в шапке живёт в корневом layout и сам не обновится.
+      if (markedRead) router.refresh();
+    } finally {
+      pollingRef.current = false;
+    }
+  }, [conversationId, loginPath, router]);
 
   useEffect(() => {
     const pollWhileVisible = () => {
@@ -59,10 +83,15 @@ export function ConversationThread({ conversationId, initialMessages, initialCan
 
     startSending(async () => {
       const result = await sendMessage(conversationId, body);
+      if ("unauthenticated" in result) {
+        router.replace(loginPath);
+        return;
+      }
       if ("message" in result) {
-        setMessages((current) => appendNew(current, [result.message]));
+        setMessages((current) => mergeById(current, [result.message]));
         setDraft("");
         setError(null);
+        void fetchNewMessages();
         return;
       }
       setCanReply(result.canReply);

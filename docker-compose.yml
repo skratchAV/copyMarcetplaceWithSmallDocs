@@ -11,6 +11,8 @@ services:
     environment:
       DATABASE_URL: postgresql+asyncpg://${DB_USERNAME:-marketplace}:${DB_PASSWORD:-marketplace}@postgres:5432/${DB_DATABASE:-marketplace}
       PUBLIC_URL: http://localhost:${BACKEND_PORT:-8000}
+      MDL_PER_EUR: ${MDL_PER_EUR:-19.50}
+      MDL_PER_USD: ${MDL_PER_USD:-17.80}
       # Изменения файлов на диске Windows не доходят до контейнера событиями, поэтому перезапуск по опросу.
       WATCHFILES_FORCE_POLLING: "true"
     depends_on:
