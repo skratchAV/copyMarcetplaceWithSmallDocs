@@ -14,11 +14,12 @@ from app.catalog.listing_search import catalog_listings_query, read_catalog_sear
 from app.catalog.publishing import publish_listing, validate_listing
 from app.database import DbSession
 from app.models import Listing, ListingAttributeValue
-from app.pagination import paginate, paginated_payload
+from app.pagination import page_number, paginate, paginated_payload
 from app.request_input import read_json_object, read_query
 
 # Не больше 18 цифр: более длинный id не влезает в bigint, и PostgreSQL ответил бы ошибкой вместо 404.
 LISTING_ID = re.compile(r"[0-9]{1,18}")
+MY_LISTINGS_PER_PAGE = 20
 
 CARD_RELATIONS = (
     joinedload(Listing.category),
@@ -59,6 +60,20 @@ async def show_listing(listing_id: str, session: DbSession, viewer: OptionalUser
         await _count_view(session, listing)
     favorite_ids = await favorite_listing_ids(session, viewer.id if viewer else None, [listing.id])
     return {"data": presenters.listing_card(listing, is_favorite=listing.id in favorite_ids)}
+
+
+@router.get("/me/listings")
+async def my_listings(request: Request, session: DbSession, author: CurrentUser) -> dict[str, Any]:
+    """Все объявления автора, кроме удалённых, — и активные, и снятые; новые сверху."""
+    query = (
+        select(Listing)
+        .where(Listing.user_id == author.id, Listing.not_deleted())
+        .order_by(Listing.created_at.desc(), Listing.id.desc())
+        .options(joinedload(Listing.location), selectinload(Listing.images))
+    )
+    page = await paginate(session, query, page_number(request.query_params.get("page")), MY_LISTINGS_PER_PAGE)
+    now = datetime.now(UTC)
+    return paginated_payload(request, page, [presenters.own_listing(listing, now) for listing in page.items])
 
 
 @router.post("/listings", status_code=status.HTTP_201_CREATED)

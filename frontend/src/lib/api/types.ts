@@ -62,6 +62,16 @@ export type ListingSummary = {
   is_available?: boolean;
 };
 
+export type ListingStatus = "draft" | "moderation" | "active" | "rejected" | "expired" | "sold";
+
+/** Объявление в личном кабинете автора. */
+export type OwnListing = ListingSummary & {
+  status: ListingStatus;
+  is_visible_in_catalog: boolean;
+  views_count: number;
+  expires_at: string | null;
+};
+
 export type ListingAttributeValue = {
   slug: string;
   name: string;

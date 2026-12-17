@@ -115,6 +115,17 @@ def listing_summary(listing: Listing, *, is_favorite: bool = False) -> dict[str,
     }
 
 
+def own_listing(listing: Listing, now: datetime) -> dict[str, Any]:
+    """Объявление в личном кабинете автора: со статусом, сроком публикации и просмотрами."""
+    return {
+        **listing_summary(listing),
+        "status": listing.status,
+        "is_visible_in_catalog": listing.is_visible_in_catalog(now),
+        "views_count": listing.views_count,
+        "expires_at": json_datetime(listing.expires_at),
+    }
+
+
 def listing_card(listing: Listing, *, is_favorite: bool = False) -> dict[str, Any]:
     return {
         "id": listing.id,

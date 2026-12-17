@@ -88,14 +88,65 @@ async def logout(session: DbSession, token: CurrentToken) -> Response:
 
 @router.get("/me")
 async def me(session: DbSession, user: CurrentUser) -> dict[str, Any]:
+    return {"data": await _profile_with_unread_count(session, user)}
+
+
+@router.patch("/me")
+async def update_profile(request: Request, session: DbSession, user: CurrentUser) -> dict[str, Any]:
+    """Меняются только переданные поля. Email и телефон — логины, поэтому их смена требует текущий пароль."""
+    data = await read_json_object(request)
+    bag = ErrorBag()
+    update = bag.parse(ProfileUpdate, data)
+    for field in PROFILE_FIELDS:
+        if field in data and data[field] is None:
+            bag.add(field, f"The {field} field is required.")
+    bag.raise_if_any()
+
+    changes = {
+        field: value
+        for field, value in update.model_dump(exclude_unset=True, exclude={"current_password"}).items()
+        if value != getattr(user, field)
+    }
+    await _check_contacts_are_free(session, bag, changes, except_user_id=user.id)
+    if changes.keys() & {"email", "phone"} and not password_matches(update.current_password or "", user.password_hash):
+        bag.add("current_password", "The password is incorrect.")
+    bag.raise_if_any()
+
+    for field, value in changes.items():
+        setattr(user, field, value)
+    await session.commit()
+    await session.refresh(user)
+    return {"data": await _profile_with_unread_count(session, user)}
+
+
+class ProfileUpdate(BaseModel):
+    name: str = Field(None, min_length=1, max_length=100)
+    email: EmailStr = Field(None, max_length=255)
+    phone: str = Field(None, pattern=MOLDOVAN_PHONE_PATTERN)
+    locale: Literal["ro", "ru"] = None
+    current_password: str | None = None
+
+
+PROFILE_FIELDS = ("name", "email", "phone", "locale")
+"""Пустая строка во входных данных становится null; для этих полей это попытка стереть обязательное значение."""
+
+
+async def _profile_with_unread_count(session: DbSession, user: User) -> dict[str, Any]:
     unread_messages_count = await unread_count_for(session, user.id)
-    return {"data": {**presenters.current_user(user), "unread_messages_count": unread_messages_count}}
+    return {**presenters.current_user(user), "unread_messages_count": unread_messages_count}
 
 
-async def _check_contacts_are_free(session: DbSession, bag: ErrorBag, data: dict[str, Any]) -> None:
+async def _check_contacts_are_free(
+    session: DbSession, bag: ErrorBag, data: dict[str, Any], except_user_id: int | None = None
+) -> None:
     for field, column in (("email", User.email), ("phone", User.phone)):
         value = data.get(field)
-        if isinstance(value, str) and await session.scalar(select(exists().where(column == value))):
+        if not isinstance(value, str):
+            continue
+        taken = exists().where(column == value)
+        if except_user_id is not None:
+            taken = taken.where(User.id != except_user_id)
+        if await session.scalar(select(taken)):
             bag.add(field, f"The {field} has already been taken.")
 
 

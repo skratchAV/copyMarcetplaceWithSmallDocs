@@ -18,6 +18,9 @@ export async function HeaderAccount() {
 
   return (
     <>
+      <Link href="/listings/new" className={styles.navLink}>
+        Подать объявление
+      </Link>
       <Link href="/favorites" className={styles.navLink}>
         Избранное
       </Link>
@@ -25,7 +28,9 @@ export async function HeaderAccount() {
         Сообщения
         {unread > 0 && <span className={styles.badge}>{unread}</span>}
       </Link>
-      <span className={styles.userName}>{viewer.name}</span>
+      <Link href="/account" className={styles.navLink} aria-label={`Личный кабинет: ${viewer.name}`}>
+        {viewer.name}
+      </Link>
       <form action={logout}>
         <button type="submit" className={styles.logoutButton}>
           Выйти

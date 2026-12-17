@@ -1,4 +1,13 @@
-import type { ListingAttributeValue, ListingPrice, OfferType } from "@/lib/api/types";
+import type { ListingAttributeValue, ListingPrice, ListingStatus, OfferType } from "@/lib/api/types";
+
+export const LISTING_STATUS_LABELS: Record<ListingStatus, string> = {
+  draft: "Черновик",
+  moderation: "На модерации",
+  active: "Активно",
+  rejected: "Отклонено",
+  expired: "Срок истёк",
+  sold: "Продано",
+};
 
 export const OFFER_TYPE_LABELS: Record<OfferType, string> = {
   sell: "Продаю",
